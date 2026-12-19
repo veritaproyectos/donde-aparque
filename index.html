@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0E3B66">
+<title>¿Dónde aparqué?</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --fondo: #0E3B66;
+    --caja: #164C80;
+    --texto: #FFFFFF;
+    --suave: #B9D3EE;
+    --acento: #FFC83D;
+    --verde: #2ECC71;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--fondo);
+    color: var(--texto);
+    display: flex;
+    flex-direction: column;
+    padding: calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom));
+    gap: 16px;
+    -webkit-tap-highlight-color: transparent;
+  }
+  header { display: flex; align-items: center; gap: 10px; }
+  header .p {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: var(--acento); color: var(--fondo);
+    font-weight: 800; font-size: 22px;
+    display: grid; place-items: center;
+  }
+  header h1 { font-size: 20px; font-weight: 700; }
+
+  .estado {
+    background: var(--caja);
+    border-radius: 18px;
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .estado .titulo { font-size: 15px; color: var(--suave); }
+  .estado .valor { font-size: 24px; font-weight: 700; }
+  .estado .meta { font-size: 14px; color: var(--suave); }
+  .mapa {
+    width: 100%; height: 170px; border: 0; border-radius: 12px;
+    background: #0B2F52; display: none;
+  }
+  .nota {
+    width: 100%;
+    font: inherit; font-size: 17px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    border: 2px solid transparent;
+    background: #0B2F52; color: var(--texto);
+    outline: none;
+  }
+  .nota:focus { border-color: var(--acento); }
+  .nota::placeholder { color: #7FA3C8; }
+
+  .botones { margin-top: auto; display: flex; flex-direction: column; gap: 14px; }
+  button {
+    font: inherit; border: 0; cursor: pointer;
+    border-radius: 20px;
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    transition: transform .08s ease, opacity .2s;
+  }
+  button:active { transform: scale(.97); }
+  button:disabled { opacity: .4; }
+  .grande { min-height: 96px; font-size: 24px; font-weight: 800; }
+  .aparcar { background: var(--acento); color: var(--fondo); }
+  .ir { background: var(--texto); color: var(--fondo); }
+  .borrar {
+    background: transparent; color: var(--suave);
+    font-size: 15px; min-height: 44px; text-decoration: underline;
+  }
+  .icono { font-size: 30px; line-height: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    background: #0B2F52; color: var(--texto);
+    font-size: 16px; font-weight: 600;
+    min-height: 44px; padding: 0 16px; border-radius: 22px;
+  }
+  .chip.otra { position: relative; overflow: hidden; display: inline-flex; align-items: center; cursor: pointer; }
+  .chip.otra input {
+    position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%;
+  }
+  .barra { height: 8px; border-radius: 4px; background: #0B2F52; overflow: hidden; }
+  .barra div { height: 100%; width: 0; background: var(--acento); border-radius: 4px; transition: width .4s; }
+  .ora.urgente .valor, .ora.urgente .meta { color: #FF8A80; }
+  .ora.urgente .barra div { background: #FF5A4F; }
+  .fila { display: flex; gap: 8px; }
+  .chico {
+    flex: 1; min-height: 44px; font-size: 15px; font-weight: 600;
+    background: #0B2F52; color: var(--texto); border-radius: 14px; padding: 0 12px;
+  }
+  .chico.quitar { flex: 0 0 auto; color: var(--suave); }
+  .aviso {
+    font-size: 15px; color: var(--acento);
+    min-height: 20px; text-align: center;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <div class="p" aria-hidden="true">P</div>
+    <h1>¿Dónde aparqué?</h1>
+  </header>
+
+  <section class="estado" aria-live="polite">
+    <div class="titulo" id="titulo">Tu coche</div>
+    <div class="valor" id="valor">Sin guardar todavía</div>
+    <div class="meta" id="meta">Cuando aparques, pulsa el botón amarillo.</div>
+    <iframe class="mapa" id="mapa" title="Mapa del aparcamiento" loading="lazy"></iframe>
+    <input class="nota" id="nota" type="text" maxlength="80"
+           placeholder="Nota: planta -2, plaza 34…" autocomplete="off">
+  </section>
+
+  <section class="estado ora" id="ora" hidden>
+    <div class="titulo">Zona azul (ORA)</div>
+    <div id="oraSin">
+      <div class="meta" style="margin-bottom:10px">¿Hasta cuándo tienes ticket?</div>
+      <div class="chips">
+        <button class="chip" data-min="30">30 min</button>
+        <button class="chip" data-min="60">1 h</button>
+        <button class="chip" data-min="90">1 h 30</button>
+        <button class="chip" data-min="120">2 h</button>
+        <label class="chip otra">Otra hora…<input type="time" id="oraHora" aria-label="Hora de fin del ticket"></label>
+      </div>
+    </div>
+    <div id="oraCon" hidden>
+      <div class="valor" id="oraValor"></div>
+      <div class="meta" id="oraMeta"></div>
+      <div class="barra" style="margin:6px 0 4px"><div id="oraBarra"></div></div>
+      <div class="fila">
+        <button class="chico" id="btnCal">📅 Aviso en el calendario</button>
+        <button class="chico quitar" id="btnOraQuitar">Quitar</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="aviso" id="aviso"></div>
+
+  <div class="botones">
+    <button class="grande aparcar" id="btnAparcar">
+      <span class="icono" aria-hidden="true">📍</span> Aparqué aquí
+    </button>
+    <button class="grande ir" id="btnIr" disabled>
+      <span class="icono" aria-hidden="true">🚶</span> Llévame al coche
+    </button>
+    <button class="borrar" id="btnBorrar" hidden>Ya tengo el coche, borrar</button>
+  </div>
+
+<script>
+  const CLAVE = "aparcamiento";
+  const $ = id => document.getElementById(id);
+  const aviso = t => { $("aviso").textContent = t || ""; };
+
+  const leer = () => {
+    try { return JSON.parse(localStorage.getItem(CLAVE)); } catch { return null; }
+  };
+  const guardar = d => localStorage.setItem(CLAVE, JSON.stringify(d));
+
+  function haceCuanto(ms) {
+    const min = Math.round((Date.now() - ms) / 60000);
+    if (min < 1) return "ahora mismo";
+    if (min < 60) return "hace " + min + " min";
+    const h = Math.floor(min / 60);
+    if (h < 24) return "hace " + h + " h" + (min % 60 ? " " + (min % 60) + " min" : "");
+    const d = Math.floor(h / 24);
+    return "hace " + d + (d === 1 ? " día" : " días");
+  }
+
+  function pintar() {
+    const d = leer();
+    const mapa = $("mapa");
+    if (!d) {
+      $("titulo").textContent = "Tu coche";
+      $("valor").textContent = "Sin guardar todavía";
+      $("meta").textContent = "Cuando aparques, pulsa el botón amarillo.";
+      $("nota").value = "";
+      mapa.style.display = "none";
+      mapa.removeAttribute("src");
+      $("btnIr").disabled = true;
+      $("btnBorrar").hidden = true;
+      return;
+    }
+    const hora = new Date(d.t).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+    $("titulo").textContent = "Coche guardado";
+    $("valor").textContent = "A las " + hora;
+    $("meta").textContent = haceCuanto(d.t) + " · precisión ±" + Math.round(d.acc) + " m";
+    $("nota").value = d.nota || "";
+    const m = 0.002;
+    const src = "https://www.openstreetmap.org/export/embed.html?bbox="
+      + (d.lng - m) + "," + (d.lat - m) + "," + (d.lng + m) + "," + (d.lat + m)
+      + "&layer=mapnik&marker=" + d.lat + "," + d.lng;
+    if (mapa.getAttribute("src") !== src) mapa.src = src;
+    mapa.style.display = navigator.onLine ? "block" : "none";
+    $("btnIr").disabled = false;
+    $("btnBorrar").hidden = false;
+    pintarOra(d);
+  }
+
+  // ---------- Zona azul (ORA) ----------
+  const hhmm = ms => new Date(ms).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  let temporizador = null;
+
+  function pintarOra(d) {
+    const caja = $("ora");
+    caja.hidden = !d;
+    if (!d) return;
+    const o = d.ora;
+    $("oraSin").hidden = !!o;
+    $("oraCon").hidden = !o;
+    caja.classList.remove("urgente");
+    if (!o) return;
+    const quedan = o.fin - Date.now();
+    const min = Math.ceil(quedan / 60000);
+    $("oraValor").textContent = "Ticket hasta las " + hhmm(o.fin);
+    if (quedan <= 0) {
+      $("oraMeta").textContent = "Se ha acabado el tiempo";
+      caja.classList.add("urgente");
+    } else {
+      const h = Math.floor(min / 60), m = min % 60;
+      $("oraMeta").textContent = "Quedan " + (h ? h + " h " : "") + (m || !h ? m + " min" : "");
+      if (min <= 10) caja.classList.add("urgente");
+    }
+    const total = o.fin - o.ini;
+    $("oraBarra").style.width = Math.max(0, Math.min(100, quedan / total * 100)) + "%";
+  }
+
+  function programarAviso(d) {
+    clearTimeout(temporizador);
+    if (!d || !d.ora || !("Notification" in window) || Notification.permission !== "granted") return;
+    const espera = d.ora.fin - 10 * 60000 - Date.now();
+    if (espera <= 0) return;
+    // Solo suena si el móvil mantiene la app abierta en segundo plano; el aviso seguro es el del calendario.
+    temporizador = setTimeout(async () => {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        reg.showNotification("Quedan 10 min de ORA", {
+          body: "Tu ticket acaba a las " + hhmm(d.ora.fin) + (d.nota ? " · " + d.nota : ""),
+          icon: "icon-192.png", tag: "ora", vibrate: [200, 100, 200]
+        });
+      } catch {}
+    }, espera);
+  }
+
+  function ponerOra(fin) {
+    const d = leer();
+    if (!d) return;
+    if (fin <= Date.now()) { aviso("Esa hora ya ha pasado."); return; }
+    d.ora = { ini: Date.now(), fin };
+    guardar(d);
+    aviso("");
+    pintar();
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().then(() => programarAviso(leer()));
+    } else {
+      programarAviso(d);
+    }
+  }
+
+  document.querySelectorAll(".chip[data-min]").forEach(b =>
+    b.addEventListener("click", () => ponerOra(Date.now() + Number(b.dataset.min) * 60000)));
+
+  $("oraHora").addEventListener("change", e => {
+    const [h, m] = e.target.value.split(":").map(Number);
+    if (isNaN(h)) return;
+    const fin = new Date();
+    fin.setHours(h, m, 0, 0);
+    e.target.value = "";
+    ponerOra(fin.getTime());
+  });
+
+  $("btnOraQuitar").addEventListener("click", () => {
+    const d = leer();
+    if (!d) return;
+    delete d.ora;
+    guardar(d);
+    clearTimeout(temporizador);
+    pintar();
+  });
+
+  $("btnCal").addEventListener("click", () => {
+    const d = leer();
+    if (!d || !d.ora) return;
+    const utc = ms => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+    const ini = d.ora.fin - 10 * 60000;
+    const sitio = "https://www.google.com/maps/search/?api=1&query=" + d.lat + "," + d.lng;
+    const url = "https://calendar.google.com/calendar/render?action=TEMPLATE"
+      + "&text=" + encodeURIComponent("🅿️ Se acaba la ORA a las " + hhmm(d.ora.fin))
+      + "&dates=" + utc(ini) + "/" + utc(d.ora.fin)
+      + "&details=" + encodeURIComponent((d.nota ? d.nota + "\n" : "") + "Coche: " + sitio)
+      + "&location=" + encodeURIComponent(d.lat + "," + d.lng);
+    window.open(url, "_blank");
+  });
+
+  $("btnAparcar").addEventListener("click", () => {
+    if (!("geolocation" in navigator)) { aviso("Este móvil no deja usar la ubicación."); return; }
+    const antes = leer();
+    if (antes && !confirm("Ya tienes un sitio guardado. ¿Lo cambio por el de ahora?")) return;
+    const btn = $("btnAparcar");
+    btn.disabled = true;
+    aviso("Buscando tu posición…");
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        guardar({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          acc: pos.coords.accuracy,
+          t: Date.now(),
+          nota: ""
+        });
+        btn.disabled = false;
+        aviso(pos.coords.accuracy > 60
+          ? "Guardado, pero con poca precisión. Si estás en un parking cubierto, añade una nota."
+          : "¡Guardado! Si quieres, añade una nota.");
+        if (navigator.vibrate) navigator.vibrate(80);
+        pintar();
+      },
+      err => {
+        btn.disabled = false;
+        aviso(err.code === 1
+          ? "Necesito permiso de ubicación. Actívalo para esta app en los ajustes del navegador."
+          : "No he podido encontrar tu posición. Prueba otra vez al aire libre.");
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
+    );
+  });
+
+  $("nota").addEventListener("input", e => {
+    const d = leer();
+    if (!d) return;
+    d.nota = e.target.value;
+    guardar(d);
+  });
+
+  $("btnIr").addEventListener("click", () => {
+    const d = leer();
+    if (!d) return;
+    location.href = "https://www.google.com/maps/dir/?api=1&destination="
+      + d.lat + "," + d.lng + "&travelmode=walking";
+  });
+
+  $("btnBorrar").addEventListener("click", () => {
+    if (!confirm("¿Borro el sitio guardado?")) return;
+    localStorage.removeItem(CLAVE);
+    aviso("");
+    pintar();
+  });
+
+  pintar();
+  programarAviso(leer());
+  setInterval(pintar, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pintar(); });
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+</script>
+</body>
+</html>
