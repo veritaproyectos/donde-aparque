@@ -145,6 +145,7 @@
   </section>
 
   <div class="aviso" id="aviso"></div>
+  <button class="borrar" id="btnDeshacer" hidden style="margin-top:-12px">Deshacer, me he equivocado</button>
 
   <div class="botones">
     <button class="grande aparcar" id="btnAparcar">
@@ -301,10 +302,12 @@
     window.open(url, "_blank");
   });
 
-  $("btnAparcar").addEventListener("click", () => {
+  function aparcar(desdeAtajo) {
     if (!("geolocation" in navigator)) { aviso("Este móvil no deja usar la ubicación."); return; }
     const antes = leer();
-    if (antes && !confirm("Ya tienes un sitio guardado. ¿Lo cambio por el de ahora?")) return;
+    if (antes && !desdeAtajo && !confirm("Ya tienes un sitio guardado. ¿Lo cambio por el de ahora?")) return;
+    if (antes) localStorage.setItem("anterior", JSON.stringify(antes));
+    else localStorage.removeItem("anterior");
     const btn = $("btnAparcar");
     btn.disabled = true;
     aviso("Buscando tu posición…");
@@ -322,6 +325,7 @@
           ? "Guardado, pero con poca precisión. Si estás en un parking cubierto, añade una nota."
           : "¡Guardado! Si quieres, añade una nota.");
         if (navigator.vibrate) navigator.vibrate(80);
+        $("btnDeshacer").hidden = !antes;
         pintar();
       },
       err => {
@@ -332,7 +336,26 @@
       },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
     );
+  }
+
+  $("btnAparcar").addEventListener("click", () => aparcar(false));
+
+  $("btnDeshacer").addEventListener("click", () => {
+    const anterior = localStorage.getItem("anterior");
+    if (anterior) localStorage.setItem(CLAVE, anterior);
+    localStorage.removeItem("anterior");
+    $("btnDeshacer").hidden = true;
+    aviso("Recuperado el sitio de antes.");
+    pintar();
+    programarAviso(leer());
   });
+
+  function irAlCoche() {
+    const d = leer();
+    if (!d) { aviso("Todavía no has guardado dónde está el coche."); return; }
+    location.href = "https://www.google.com/maps/dir/?api=1&destination="
+      + d.lat + "," + d.lng + "&travelmode=walking";
+  }
 
   $("nota").addEventListener("input", e => {
     const d = leer();
@@ -341,12 +364,7 @@
     guardar(d);
   });
 
-  $("btnIr").addEventListener("click", () => {
-    const d = leer();
-    if (!d) return;
-    location.href = "https://www.google.com/maps/dir/?api=1&destination="
-      + d.lat + "," + d.lng + "&travelmode=walking";
-  });
+  $("btnIr").addEventListener("click", irAlCoche);
 
   $("btnBorrar").addEventListener("click", () => {
     if (!confirm("¿Borro el sitio guardado?")) return;
@@ -357,6 +375,14 @@
 
   pintar();
   programarAviso(leer());
+
+  // Accesos directos de la pantalla de inicio
+  const accion = new URLSearchParams(location.search).get("accion");
+  if (accion) {
+    history.replaceState(null, "", location.pathname);
+    if (accion === "aparcar") aparcar(true);
+    if (accion === "ir") irAlCoche();
+  }
   setInterval(pintar, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pintar(); });
 

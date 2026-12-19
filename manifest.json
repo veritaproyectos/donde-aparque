@@ -9,6 +9,22 @@
   "background_color": "#0E3B66",
   "theme_color": "#0E3B66",
   "lang": "es",
+  "shortcuts": [
+    {
+      "name": "Aparqué aquí",
+      "short_name": "Aparqué aquí",
+      "description": "Guarda dónde está el coche ahora mismo",
+      "url": "./?accion=aparcar",
+      "icons": [{ "src": "atajo-aparcar.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Llévame al coche",
+      "short_name": "Ir al coche",
+      "description": "Abre la ruta a pie hasta el coche",
+      "url": "./?accion=ir",
+      "icons": [{ "src": "atajo-ir.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
